@@ -42,6 +42,11 @@ class _StubEmbeddings(Embeddings):
 
 
 class _StubBrowser:
+    warm_up_calls: list[str] = []
+
+    def warm_up(self) -> None:
+        self.warm_up_calls.append("warm_up")
+
     def open_url(self, url: str) -> PageSnapshot:
         return PageSnapshot(
             url=url,
@@ -169,6 +174,8 @@ def test_fastapi_web_ui_sse_interrupt_resume_and_images(
 
     app = create_app(cfg, runner_factory=factory)
     with TestClient(app) as client:
+        # lifespan 启动阶段就预热了浏览器
+        assert len(_StubBrowser.warm_up_calls) >= 1
         assert client.get("/api/health").json() == {"status": "ok"}
         home = client.get("/")
         assert home.status_code == 200

@@ -378,6 +378,12 @@ class ResearchSessionRunner:
                 )
                 raise
 
+    def warm_up_browser(self) -> None:
+        """Eagerly launch the persistent browser so the first navigation is instant."""
+        warm_up = getattr(self.browser, "warm_up", None)
+        if callable(warm_up):
+            warm_up()
+
     def close(self) -> None:
         """Release browser and SQLite checkpointer resources."""
         try:

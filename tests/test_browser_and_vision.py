@@ -147,6 +147,9 @@ def test_browser_manager_passes_executable_path_and_channel(
 
     assert captured_calls[0]["executable_path"] == str(exe.resolve())
     assert "channel" not in captured_calls[0]
+    # 去自动化痕迹的启动参数
+    assert captured_calls[0]["ignore_default_args"] == ["--enable-automation"]
+    assert captured_calls[0]["args"] == ["--disable-blink-features=AutomationControlled"]
 
     mgr_bad = BrowserManager(tmp_path / "profile2", executable_path=tmp_path / "missing.exe")
     try:
@@ -161,3 +164,13 @@ def test_browser_manager_passes_executable_path_and_channel(
     finally:
         mgr_chan.close()
     assert captured_calls[1]["channel"] == "msedge"
+
+    # warm_up 在未导航时就会启动浏览器
+    mgr_warm = BrowserManager(tmp_path / "profile4")
+    try:
+        mgr_warm.warm_up()
+    finally:
+        mgr_warm.close()
+    assert len(captured_calls) == 3
+    assert captured_calls[2]["user_data_dir"] == str((tmp_path / "profile4").resolve())
+    assert captured_calls[2]["ignore_default_args"] == ["--enable-automation"]

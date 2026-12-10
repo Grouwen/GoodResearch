@@ -94,6 +94,9 @@ def create_app(
         runner = factory(resolved_config)
         state_holder["config"] = resolved_config
         state_holder["runner"] = runner
+        # 服务启动即拉起持久化浏览器（后台线程执行，避免阻塞事件循环），
+        # 首次任务导航不再等待浏览器冷启动；启动失败则让服务直接失败暴露原因。
+        await asyncio.to_thread(runner.warm_up_browser)
         try:
             yield
         finally:

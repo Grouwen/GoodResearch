@@ -110,6 +110,11 @@ class BrowserManager:
                 "user_data_dir": str(self.profile_dir),
                 "headless": self.headless,
                 "viewport": {"width": 1366, "height": 900},
+                # 去自动化痕迹：忽略默认的 --enable-automation（它会设置
+                # navigator.webdriver 并显示"正受自动化控制"横幅），
+                # 并关闭 Blink 的 AutomationControlled 特性。
+                "ignore_default_args": ["--enable-automation"],
+                "args": ["--disable-blink-features=AutomationControlled"],
             }
             if self.executable_path is not None:
                 if not self.executable_path.is_file():
@@ -150,6 +155,10 @@ class BrowserManager:
                 pass
 
         page.on("response", _on_response)
+
+    def warm_up(self) -> None:
+        """Eagerly launch the browser and its first page before any navigation."""
+        self._run(self._ensure_started_on_thread)
 
     def open_url(self, url: str, *, wait_until: str = "domcontentloaded", timeout_ms: int = 30000) -> PageSnapshot:
         """Navigate to `url`, capture network events, and return page state summary."""
