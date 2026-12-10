@@ -1,0 +1,48 @@
+[project]
+name = "good-research"
+version = "0.1.0"
+description = "Personal open-source product research AI agent powered by LangGraph and Playwright."
+readme = "DESIGN.md"
+requires-python = ">=3.12.3,<3.13"
+dependencies = [
+    "chromadb>=1.0.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "jinja2>=3.1.4",
+    "langchain>=0.3.0",
+    "langchain-anthropic>=0.3.0",
+    "langchain-chroma>=0.2.0",
+    "langchain-core>=0.3.0",
+    "langchain-openai>=0.3.0",
+    "langgraph>=0.3.0",
+    "langgraph-checkpoint-sqlite>=2.0.0",
+    "pillow>=11.0.0",
+    "playwright>=1.50.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "rich>=13.9.0",
+    "tavily-python>=0.5.0",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+]
+
+[project.scripts]
+good-research = "good_research.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/good_research"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_default_fixture_loop_scope = "function"

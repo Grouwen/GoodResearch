@@ -1,0 +1,27 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Sensitive configuration & user config
+.env
+user_config.json
+
+# Runtime personal data & workspaces
+browser_profile/
+agent_space/
+data/
+memory/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+DESIGN.md

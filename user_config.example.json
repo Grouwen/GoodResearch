@@ -1,0 +1,24 @@
+{
+  "browser": {
+    "headless": false,
+    "profile_dir": "browser_profile",
+    "executable_path": null,
+    "channel": null
+  },
+  "customer_service": {
+    "ai_timeout_seconds": 10,
+    "human_trigger_text": "转人工",
+    "human_timeout_seconds": 30
+  },
+  "reviews": {
+    "max_positive_reviews_dump": 500
+  },
+  "context": {
+    "max_recent_turns": 20,
+    "tool_output_truncate_chars": 4000
+  },
+  "vision": {
+    "slice_max_height_px": 2000,
+    "slices_per_batch": 4
+  }
+}
