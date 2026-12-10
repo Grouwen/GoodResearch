@@ -61,6 +61,8 @@ def test_create_chat_model_supports_openai_and_anthropic() -> None:
 
     emb = create_embeddings(_make_env("anthropic"))
     assert isinstance(emb, OpenAIEmbeddings)
+    # 兼容第三方 OpenAI 端点：必须直接发送字符串而非 token id 数组
+    assert emb.check_embedding_ctx_length is False
 
 
 def test_build_vision_message_content(tmp_path: Path) -> None:

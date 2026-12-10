@@ -57,6 +57,9 @@ def create_embeddings(env: EnvSettings) -> OpenAIEmbeddings:
         model=env.embedding_model,
         openai_api_key=env.embedding_api_key,
         openai_api_base=env.embedding_base_url,
+        # 第三方 OpenAI 兼容端点只接受字符串数组；默认路径会用 tiktoken
+        # 分词后传 token id 数组，导致 400: input must be an array of strings。
+        check_embedding_ctx_length=False,
     )
 
 
