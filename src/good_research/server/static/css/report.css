@@ -1,0 +1,48 @@
+/* 报告层：右栏调研报告 / markdown 排版 / 切片截图 */
+
+.images-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.images-grid img {
+  max-width: 170px;
+  max-height: 210px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.images-grid img:hover { transform: translateY(-2px); border-color: var(--accent); }
+.md h1, .md h2, .md h3 { color: #f1f6fd; margin: 16px 0 6px; }
+.md h1 { font-size: 19px; }
+.md h2 { font-size: 17px; padding-bottom: 5px; border-bottom: 1px solid var(--border-soft); }
+.md h3 { font-size: 15px; color: #cfe0f5; }
+.md pre {
+  background: #0a0f1c;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.md code {
+  background: rgba(130, 150, 179, 0.16);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.md a { color: var(--accent); }
+.md blockquote {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  color: #c4d5ec;
+}
+.md ul { margin: 6px 0; padding-left: 20px; }
+.md li { margin: 3px 0; }

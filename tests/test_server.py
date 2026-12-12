@@ -1,9 +1,8 @@
-"""Integration tests for FastAPI Web UI server, SSE streaming, and Rich CLI."""
+"""Integration tests for FastAPI Web UI server, SSE streaming, and event history."""
 
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 from pathlib import Path
 from typing import Any, Sequence
@@ -17,12 +16,11 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
 from PIL import Image
-from rich.console import Console
 
 from good_research.agent.runner import ResearchSessionRunner
 from good_research.browser.session import NetworkEvent, PageSnapshot
-from good_research.cli import build_parser, list_cli_tasks, run_cli_research
 from good_research.config import AppConfig, load_app_config
+from good_research.server import build_parser
 from good_research.server.app import create_app
 
 
@@ -157,7 +155,11 @@ def test_fastapi_web_ui_sse_interrupt_resume_and_images(
                     },
                 ],
             ),
-            AIMessage(content="调研已完成，请查看右侧报告。"),
+            AIMessage(
+                content="调研已完成，请查看右侧报告。",
+                additional_kwargs={"reasoning_content": "汇总所有维度的结论"},
+                usage_metadata={"input_tokens": 410, "output_tokens": 90, "total_tokens": 500},
+            ),
             # Follow-up turn
             AIMessage(content="补充说明：保修期为两年。"),
         ]
@@ -203,6 +205,7 @@ def test_fastapi_web_ui_sse_interrupt_resume_and_images(
         with client.stream("GET", f"/api/tasks/{task_id}/events?since={offset}") as resp:
             body_2 = "".join(resp.iter_text())
         assert "event: completed" in body_2
+        assert "event: ai_message" in body_2  # AI 文本消息事件（含思考与用量字段）
 
         detail = client.get(f"/api/tasks/{task_id}").json()
         assert detail["task"]["status"] == "completed"
@@ -229,50 +232,55 @@ def test_fastapi_web_ui_sse_interrupt_resume_and_images(
         assert len(tasks_list) == 1
         assert json.loads(json.dumps(tasks_list[0]))["task_id"] == task_id
 
+        # 历史回放接口：完整事件流（含用户消息、思考、token 用量）已落库
+        history = client.get(f"/api/tasks/{task_id}/events/history").json()
+        types = [item["event"]["type"] for item in history]
+        assert types[0] == "user_message"
+        assert "tool_call" in types and "tool_result" in types
+        assert "interrupt" in types
+        assert types[-1] == "completed"
+        assert [item["offset"] for item in history] == list(range(len(history)))
+        ai_events = [item["event"] for item in history if item["event"]["type"] == "ai_message"]
+        final_ai = next(ev for ev in ai_events if ev["text"].startswith("调研已完成"))
+        assert final_ai["thinking"] == "汇总所有维度的结论"
+        assert final_ai["usage"] == {"input_tokens": 410, "output_tokens": 90, "total_tokens": 500}
+        # 恢复与追问的用户回复也已记录
+        user_texts = [item["event"]["text"] for item in history if item["event"]["type"] == "user_message"]
+        assert "已完成登录" in user_texts
+        assert "保修几年？" in user_texts
+        # 不存在的任务返回 404
+        assert client.get("/api/tasks/task_missing/events/history").status_code == 404
 
-def test_cli_research_and_tasks_listing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    cfg = _make_cfg(tmp_path, monkeypatch)
-    llm = _ScriptedLLM(
-        script=[
-            AIMessage(
-                content="",
-                tool_calls=[{"name": "ask_user", "args": {"question": "确认型号"}, "id": "cli_1"}],
-            ),
-            AIMessage(content="CLI 调研结果：推荐标准版。"),
-        ]
-    )
 
-    def factory(c: AppConfig) -> ResearchSessionRunner:
-        return ResearchSessionRunner(
-            c,
-            chat_model=llm,
-            embeddings=_StubEmbeddings(),
-            browser=_StubBrowser(),  # type: ignore[arg-type]
-            tavily_client=_StubTavily(),
-        )
-
-    out_buf = io.StringIO()
-    console = Console(file=out_buf, force_terminal=False, width=100)
-    result = run_cli_research(
-        "https://item.taobao.com/item.htm?id=555",
-        config=cfg,
-        runner_factory=factory,
-        console=console,
-        ask_fn=lambda _q: "标准版",
-        allow_followup=False,
-    )
-    assert result.status == "completed"
-    assert "推荐标准版" in result.reply
-    assert "确认型号" in out_buf.getvalue()
-
-    table_buf = io.StringIO()
-    list_cli_tasks(config=cfg, console=Console(file=table_buf, force_terminal=False, width=120))
-    assert "taobao" in table_buf.getvalue()
-    assert result.task_id in table_buf.getvalue()
-
-    parser = build_parser()
-    parsed = parser.parse_args(["serve", "--port", "9000"])
-    assert parsed.command == "serve"
+def test_build_parser_supports_host_and_port() -> None:
+    parsed = build_parser().parse_args(["--port", "9000"])
+    assert parsed.host == "127.0.0.1"
     assert parsed.port == 9000
+
+
+def test_event_hub_shutdown_wakes_waiters() -> None:
+    from good_research.server.app import TaskEventHub
+
+    hub = TaskEventHub()
+    assert hub.is_shutdown is False
+
+    # 等待中的 SSE 会被 shutdown 唤醒：wait_for_events 立即返回空而不等满超时
+    import threading
+    import time
+
+    result: dict[str, Any] = {}
+
+    def waiter() -> None:
+        t0 = time.time()
+        result["items"] = hub.wait_for_events("task_x", 0, timeout=5.0)
+        result["elapsed"] = time.time() - t0
+
+    t = threading.Thread(target=waiter, daemon=True)
+    t.start()
+    time.sleep(0.2)
+    hub.shutdown()
+    t.join(timeout=2)
+
+    assert hub.is_shutdown is True
+    assert result["items"] == []
+    assert result["elapsed"] < 2  # 远小于 5 秒超时

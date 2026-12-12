@@ -13,6 +13,10 @@ from good_research.config import load_app_config, load_user_config
 
 def test_load_user_config_defaults_when_missing(tmp_path: Path) -> None:
     cfg = load_user_config(tmp_path / "missing.json")
+    assert cfg.browser.mode == "launch"
+    assert cfg.browser.cdp_endpoint == "http://127.0.0.1:9222"
+    assert cfg.browser.cdp_auto_launch is True
+    assert cfg.browser.close_on_exit is True
     assert cfg.browser.headless is False
     assert cfg.customer_service.ai_timeout_seconds == 10
     assert cfg.customer_service.human_trigger_text == "转人工"
@@ -59,6 +63,10 @@ def test_load_app_config_reads_env_and_user_json(
         json.dumps(
             {
                 "browser": {
+                    "mode": "cdp",
+                    "cdp_endpoint": "http://127.0.0.1:9222/",
+                    "cdp_auto_launch": False,
+                    "close_on_exit": False,
                     "headless": True,
                     "profile_dir": "custom_profile",
                     "executable_path": "browsers/chrome.exe",
@@ -81,6 +89,10 @@ def test_load_app_config_reads_env_and_user_json(
     assert app_cfg.env.llm_provider == "anthropic"
     assert app_cfg.env.llm_base_url == "https://api.anthropic.com"
     assert app_cfg.env.embedding_base_url == "https://api.openai.com/v1"
+    assert app_cfg.user.browser.mode == "cdp"
+    assert app_cfg.user.browser.cdp_endpoint == "http://127.0.0.1:9222"  # 尾部斜杠已去除
+    assert app_cfg.user.browser.cdp_auto_launch is False
+    assert app_cfg.user.browser.close_on_exit is False
     assert app_cfg.user.browser.headless is True
     assert app_cfg.user.browser.channel is None
     assert app_cfg.browser_executable_path == (tmp_path / "browsers" / "chrome.exe")

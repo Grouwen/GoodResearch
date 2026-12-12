@@ -11,8 +11,12 @@ from good_research.agent.memory import (
     ExperienceManager,
     LongTermMemoryManager,
     SkillRegistry,
+    THINK_CLOSE_TAG,
+    THINK_OPEN_TAG,
     TurnContextManager,
+    extract_usage_from_message,
     split_messages_into_turns,
+    split_thinking_and_text,
 )
 from good_research.config import load_app_config
 from good_research.storage.database import SQLiteStorage
@@ -146,3 +150,58 @@ def test_turn_windowing_and_agent_md_injection(
     assert "STRICT_AGENT_RULE_CHECK" not in str(non_system[0].content)
     assert "STRICT_AGENT_RULE_CHECK" in str(non_system[-2].content)  # turn 23 HumanMessage
     assert "STRICT_AGENT_RULE_CHECK" not in str(state_messages[-2].content)
+
+
+def test_split_thinking_and_text_variants() -> None:
+    # 1. reasoning_content 字段（DeepSeek / GLM 风格）
+    msg = AIMessage(content="最终回复", additional_kwargs={"reasoning_content": "先分析评论"})
+    thinking, visible = split_thinking_and_text(msg)
+    assert thinking == "先分析评论"
+    assert visible == "最终回复"
+
+    # 2. Anthropic thinking 内容块
+    msg2 = AIMessage(
+        content=[{"type": "thinking", "thinking": "逐步推理"}, {"type": "text", "text": "结论"}]
+    )
+    thinking2, visible2 = split_thinking_and_text(msg2)
+    assert thinking2 == "逐步推理"
+    assert visible2 == "结论"
+
+    # 3. Qwen 风格 <think> 标签内嵌正文
+    msg3 = AIMessage(content=THINK_OPEN_TAG + "先想一想" + THINK_CLOSE_TAG + "实际回答")
+    thinking3, visible3 = split_thinking_and_text(msg3)
+    assert "先想一想" in thinking3
+    assert visible3 == "实际回答"
+
+    # 4. 无任何思考内容时返回空
+    msg4 = AIMessage(content="普通回复")
+    thinking4, visible4 = split_thinking_and_text(msg4)
+    assert thinking4 == ""
+    assert visible4 == "普通回复"
+
+
+def test_extract_usage_from_message_variants() -> None:
+    # 1. LangChain 标准 usage_metadata
+    msg = AIMessage(
+        content="ok",
+        usage_metadata={"input_tokens": 100, "output_tokens": 40, "total_tokens": 140},
+    )
+    assert extract_usage_from_message(msg) == {
+        "input_tokens": 100,
+        "output_tokens": 40,
+        "total_tokens": 140,
+    }
+
+    # 2. OpenAI 兼容 token_usage（prompt/completion 命名）
+    msg2 = AIMessage(
+        content="ok",
+        response_metadata={"token_usage": {"prompt_tokens": 12, "completion_tokens": 8}},
+    )
+    assert extract_usage_from_message(msg2) == {
+        "input_tokens": 12,
+        "output_tokens": 8,
+        "total_tokens": 20,
+    }
+
+    # 3. 无用量信息
+    assert extract_usage_from_message(AIMessage(content="ok")) is None

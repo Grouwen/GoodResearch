@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Any, Iterator, Literal
 
 TaskStatus = Literal["pending", "running", "waiting_user", "completed", "failed"]
 
@@ -109,6 +110,15 @@ class SQLiteStorage:
 
                 CREATE INDEX IF NOT EXISTS idx_turns_thread_turn
                     ON conversation_turns (thread_id, turn_number);
+
+                CREATE TABLE IF NOT EXISTS task_events (
+                    task_id TEXT NOT NULL,
+                    offset INTEGER NOT NULL,
+                    type TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (task_id, offset)
+                );
                 """
             )
 
@@ -308,5 +318,34 @@ class SQLiteStorage:
                     turn_number=int(row["turn_number"]),
                     user_input=str(row["user_input"]),
                 )
+                for row in rows
+            ]
+
+    def append_task_event(self, task_id: str, offset: int, event: dict[str, Any]) -> None:
+        """Persist a single task stream event for history replay."""
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO task_events (task_id, offset, type, payload, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    task_id,
+                    offset,
+                    str(event.get("type", "")),
+                    json.dumps(event, ensure_ascii=False),
+                    _utc_now_iso(),
+                ),
+            )
+
+    def list_task_events(self, task_id: str) -> list[dict[str, Any]]:
+        """Return persisted task events ordered by offset: [{"offset": n, "event": {...}}]."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT offset, payload FROM task_events WHERE task_id = ? ORDER BY offset ASC",
+                (task_id,),
+            ).fetchall()
+            return [
+                {"offset": int(row["offset"]), "event": json.loads(str(row["payload"]))}
                 for row in rows
             ]

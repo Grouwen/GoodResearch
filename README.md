@@ -41,29 +41,81 @@ cp user_config.example.json user_config.json
 ```
 
 * **`.env`**：填写 `LLM_PROVIDER`（`openai` 或 `anthropic`，模型需支持 Vision）、`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、OpenAI 兼容 `EMBEDDING_*` 配置，以及 `TAVILY_API_KEY`。
-* **`user_config.json`**：调整浏览器 `headless`（默认 `false` 有头模式，方便扫码登录）、`executable_path`（可选指定本地 Chrome/Edge/Chromium 可执行文件路径）或 `channel`（如 `"chrome"` / `"msedge"`）、客服等待超时、好评落盘上限、20 轮与大结果截断阈值等参数。
+* **`user_config.json`**：非敏感的运行参数。所有字段均有默认值，可只写需要覆盖的项。完整参数如下：
+
+  **browser（浏览器）**
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  |---|---|---|---|
+  | `mode` | `"launch"` / `"cdp"` | `"launch"` | `launch` 由 Playwright 启动持久化浏览器；`cdp` 附加到真实 Chrome，详见下文「CDP 附加模式」 |
+  | `headless` | bool | `false` | 是否无头模式；默认有头，方便扫码登录（`cdp` 模式下无效，浏览器由外部启动） |
+  | `profile_dir` | string | `"browser_profile"` | 浏览器 profile 目录，登录态存于此；相对路径基于项目根目录解析 |
+  | `executable_path` | string / null | `null` | 本地 Chrome/Edge/Chromium 可执行文件绝对路径；留空则由 Playwright/系统查找 |
+  | `channel` | string / null | `null` | 浏览器频道，如 `"chrome"` / `"msedge"`；与 `executable_path` 二选一 |
+  | `cdp_endpoint` | string | `"http://127.0.0.1:9222"` | `cdp` 模式下的调试端口地址（自动去除尾部 `/`） |
+  | `cdp_auto_launch` | bool | `true` | `cdp` 模式下端口未就绪时是否自动拉起带调试端口的 Chrome |
+  | `close_on_exit` | bool | `true` | 服务退出时是否同步关闭「自动拉起」的浏览器；手动启动的浏览器不受影响 |
+
+  **customer_service（店铺客服）**
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  |---|---|---|---|
+  | `ai_timeout_seconds` | int (≥1) | `10` | AI 客服回复超时秒数，超时后转人工 |
+  | `human_trigger_text` | string | `"转人工"` | 触发转人工的关键词 |
+  | `human_timeout_seconds` | int (≥1) | `30` | 人工客服回复等待超时秒数 |
+
+  **reviews（评论采集）**
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  |---|---|---|---|
+  | `max_positive_reviews_dump` | int (≥0) | `500` | 纯文字好评落盘上限（好评仅统计数量，文字落盘供向量检索核实争议点） |
+
+  **context（上下文管理）**
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  |---|---|---|---|
+  | `max_recent_turns` | int (≥1) | `20` | 保留完整消息的最近轮数；更早轮次仅注入用户输入索引 |
+  | `tool_output_truncate_chars` | int (≥200) | `4000` | 单条工具结果落盘/截断阈值 |
+
+  **vision（长图视觉解析）**
+
+  | 字段 | 类型 | 默认值 | 说明 |
+  |---|---|---|---|
+  | `slice_max_height_px` | int (≥200) | `2000` | 长图切片的最大高度（像素） |
+  | `slices_per_batch` | int (≥1) | `4` | 每批送 Vision 模型处理的切片数量 |
+
+  完整示例见 `user_config.example.json`。
+
+#### CDP 附加模式（`browser.mode = "cdp"`）
+
+Playwright 通过 CDP 附加到真实 Chrome 实例（零 Playwright 启动参数、真实指纹与登录态），在其中新开专属标签页执行任务；服务停止时只断开连接、只关闭自己的标签页，**不会关闭你的浏览器**。
+
+默认 `cdp_auto_launch: true`：启动服务时若 9222 端口没有就绪的 Chrome，程序会自动以独立进程拉起本机 Chrome/Edge（仅带 `--remote-debugging-port` 与 `--user-data-dir=browser_profile/` 两个参数），并等待其就绪后连接。若中途手动关闭了该浏览器，下次任务会自动检测断线并重新拉起连接（登录态落盘不丢），无需重启服务。
+
+默认 `close_on_exit: true`：服务退出（Ctrl+C）时**自动拉起的浏览器**同步关闭；你手动启动的浏览器不受影响。若希望服务退出后浏览器保持运行（登录态热存、下次秒连），将其设为 `false`。
+
+也可手动提前启动（与自动拉起完全等效，例如想在别的机器路径放 profile 时）：
+
+```bash
+# Chrome 136+ 不允许对默认用户目录开启调试端口，必须指定独立 --user-data-dir
+chrome.exe --remote-debugging-port=9222 --user-data-dir="F:\chrome-gr-profile"
+```
+
+首次运行时在该浏览器窗口中登录一次电商账号即可长期复用（登录态存于 `browser_profile/`，与 `launch` 模式共用同一份 profile）。若 `cdp_auto_launch` 设为 `false` 且未手动启动，服务会在启动阶段给出明确的连接失败报错。
 
 ---
 
 ## 使用方式
 
-### 方式一：启动本地 Web UI（推荐）
+启动本地 Web UI（唯一入口）：
 
 ```bash
-uv run good-research serve --host 127.0.0.1 --port 8000
+uv run good-research --host 127.0.0.1 --port 8000
 ```
 
-打开浏览器访问 `http://127.0.0.1:8000`，粘贴商品链接即可查看实时工具执行进度、处理登录/验证中断卡片、阅读最终报告与切片截图，并支持多轮追问。
+打开浏览器访问 `http://127.0.0.1:8000`，粘贴商品链接即可查看实时工具执行进度、处理登录/验证中断卡片、阅读最终报告与切片截图，并支持多轮追问与历史任务完整回放。
 
-### 方式二：CLI 终端交互
-
-```bash
-# 发起商品调研
-uv run good-research research "https://item.jd.com/1000123456.html" --prompt "重点核实噪音与售后条款"
-
-# 查看历史任务
-uv run good-research tasks
-```
+`Ctrl+C` 可在约 20 秒内有界退出（uvicorn 优雅关闭超时 + 浏览器连接有界断开，无需强制结束进程）。
 
 ---
 

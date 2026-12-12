@@ -1,0 +1,63 @@
+/* 基础层：设计变量 / reset / 全局元素 */
+
+:root {
+  --bg: #0a0f1c;
+  --panel: #111827;
+  --panel-2: #0d1526;
+  --panel-3: #16203a;
+  --border: #1f2b47;
+  --border-soft: #182238;
+  --text: #e5edf8;
+  --muted: #8296b3;
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.1);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.12);
+  --err: #f87171;
+  --err-soft: rgba(248, 113, 113, 0.1);
+  --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(1200px 800px at 80% -10%, rgba(56, 189, 248, 0.06), transparent 60%), var(--bg);
+  color: var(--text);
+  display: flex;
+  overflow: hidden;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #243352; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #2e4066; }
+::-webkit-scrollbar-track { background: transparent; }
+
+input, textarea, button {
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  padding: 9px 13px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+}
+input::placeholder { color: #5c6f8f; }
+button {
+  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+  border: none;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 9px 18px;
+}
+button:hover { filter: brightness(1.12); }
+button:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }

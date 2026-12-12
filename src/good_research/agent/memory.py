@@ -232,6 +232,79 @@ def extract_text_from_message(message: BaseMessage) -> str:
     return str(content)
 
 
+THINK_OPEN_TAG = "<" + "think" + ">"
+THINK_CLOSE_TAG = "<" + "/" + "think" + ">"
+_THINK_TAG_RE = re.compile(
+    re.escape(THINK_OPEN_TAG) + r"(.*?)" + re.escape(THINK_CLOSE_TAG), re.DOTALL
+)
+
+
+def split_thinking_and_text(message: BaseMessage) -> tuple[str, str]:
+    """Split a message into (reasoning text, visible text).
+
+    Reasoning 来自 provider 的推理字段（`reasoning_content`、Anthropic thinking
+    块）以及 Qwen 风格内嵌在正文中的 `` 标签；可见文本会剔除这些标签。
+    """
+    thinking_parts: list[str] = []
+
+    reasoning_content = message.additional_kwargs.get("reasoning_content")
+    if isinstance(reasoning_content, str) and reasoning_content.strip():
+        thinking_parts.append(reasoning_content.strip())
+    elif isinstance(reasoning_content, list):
+        for block in reasoning_content:
+            if isinstance(block, dict):
+                text = str(block.get("thinking") or block.get("text") or "")
+            else:
+                text = str(block)
+            if text.strip():
+                thinking_parts.append(text.strip())
+
+    thinking_blocks: list[Any] = []
+    if isinstance(message.content, list):
+        thinking_blocks.extend(b for b in message.content if isinstance(b, dict) and b.get("type") == "thinking")
+    additional_thinking = message.additional_kwargs.get("thinking")
+    if isinstance(additional_thinking, list):
+        thinking_blocks.extend(additional_thinking)
+    for block in thinking_blocks:
+        text = str(block.get("thinking", ""))
+        if text.strip():
+            thinking_parts.append(text.strip())
+
+    visible = extract_text_from_message(message)
+    for match in _THINK_TAG_RE.finditer(visible):
+        if match.group(1).strip():
+            thinking_parts.append(match.group(1).strip())
+    visible = _THINK_TAG_RE.sub("", visible).strip()
+
+    return ("\n\n".join(p for p in thinking_parts if p), visible)
+
+
+def extract_usage_from_message(message: BaseMessage) -> dict[str, int] | None:
+    """Extract token usage (input/output/total) from a message when the provider reports it."""
+    usage = getattr(message, "usage_metadata", None)
+    if isinstance(usage, dict) and usage.get("total_tokens"):
+        return {
+            "input_tokens": int(usage.get("input_tokens") or 0),
+            "output_tokens": int(usage.get("output_tokens") or 0),
+            "total_tokens": int(usage.get("total_tokens") or 0),
+        }
+    response_meta = getattr(message, "response_metadata", None) or {}
+    token_usage = response_meta.get("token_usage") or response_meta.get("usage")
+    if isinstance(token_usage, dict):
+        input_tokens = int(token_usage.get("prompt_tokens") or token_usage.get("input_tokens") or 0)
+        output_tokens = int(
+            token_usage.get("completion_tokens") or token_usage.get("output_tokens") or 0
+        )
+        total_tokens = int(token_usage.get("total_tokens") or (input_tokens + output_tokens))
+        if total_tokens:
+            return {
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "total_tokens": total_tokens,
+            }
+    return None
+
+
 def split_messages_into_turns(messages: Sequence[BaseMessage]) -> list[list[BaseMessage]]:
     """Group LangChain messages into complete user turns.
 

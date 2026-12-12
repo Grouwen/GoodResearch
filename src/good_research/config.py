@@ -39,12 +39,22 @@ class EnvSettings(BaseSettings):
 
 
 class BrowserConfig(BaseModel):
-    """Playwright browser behavior settings."""
+    """Playwright browser behavior settings.
 
+    `mode` 为 `"launch"` 时由 Playwright 启动持久化浏览器（方案 B）；
+    为 `"cdp"` 时通过 `cdp_endpoint` 附加到用户已启动的真实 Chrome（方案 A）。
+    """
+
+    mode: Literal["launch", "cdp"] = "launch"
     headless: bool = False
     profile_dir: str = "browser_profile"
     executable_path: str | None = None
     channel: str | None = None
+    cdp_endpoint: str = "http://127.0.0.1:9222"
+    # cdp 模式下端口未就绪时是否自动拉起带调试端口的真实 Chrome
+    cdp_auto_launch: bool = True
+    # 服务退出时是否同步关闭"自动拉起"的浏览器（手动启动的浏览器不受影响）
+    close_on_exit: bool = True
 
     @field_validator("executable_path", "channel")
     @classmethod
@@ -53,6 +63,11 @@ class BrowserConfig(BaseModel):
             return None
         cleaned = value.strip()
         return cleaned or None
+
+    @field_validator("cdp_endpoint")
+    @classmethod
+    def _strip_endpoint(cls, value: str) -> str:
+        return value.strip().rstrip("/")
 
 
 class CustomerServiceConfig(BaseModel):

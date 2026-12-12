@@ -1,5 +1,9 @@
 {
   "browser": {
+    "mode": "launch",
+    "cdp_endpoint": "http://127.0.0.1:9222",
+    "cdp_auto_launch": true,
+    "close_on_exit": true,
     "headless": false,
     "profile_dir": "browser_profile",
     "executable_path": null,

@@ -1,0 +1,236 @@
+/* 组件层：执行流程时间线（对话气泡 / 思考块 / 工具卡片 / 通知卡） */
+
+.timeline { display: flex; flex-direction: column; gap: 14px; }
+/* 关键修复：子项保持自然高度，超出由 .card-body 的 overflow-y 滚动。
+   否则 overflow:hidden 的工具卡片 min-height 保护失效，内容一多被等比压缩且永不出现滚动条。 */
+.timeline > * { flex-shrink: 0; }
+
+.turn { display: flex; gap: 10px; align-items: flex-start; }
+.turn.user { flex-direction: row-reverse; }
+.avatar {
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.avatar.ai { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+.avatar.user { background: #243352; color: #a9b8d0; }
+.turn .bubble {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: var(--panel-3);
+  word-break: break-word;
+}
+.turn.user .bubble {
+  background: var(--accent-soft);
+  border-color: rgba(56, 189, 248, 0.3);
+  border-bottom-right-radius: 4px;
+}
+.turn.ai .bubble { border-bottom-left-radius: 4px; }
+.bubble .md p { margin: 4px 0; }
+.bubble .md h1, .bubble .md h2, .bubble .md h3 { margin: 10px 0 4px; font-size: 15px; }
+.usage-line {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* 思考块：默认折叠，仅存在时渲染 */
+details.think-block {
+  margin: 0 0 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: rgba(13, 21, 38, 0.6);
+  overflow: hidden;
+}
+details.think-block summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: #9db0cf;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+details.think-block summary::-webkit-details-marker { display: none; }
+details.think-block summary::before {
+  content: "▸";
+  font-size: 10px;
+  transition: transform 0.15s;
+  display: inline-block;
+}
+details.think-block[open] summary::before { transform: rotate(90deg); }
+details.think-block .think-content {
+  padding: 4px 12px 10px;
+  font-size: 12.5px;
+  color: #9db0cf;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px dashed var(--border-soft);
+}
+
+/* 工具卡片：折叠；工具名在标题，参数/结果在体内分区 */
+details.tool-card {
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+details.tool-card summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  user-select: none;
+}
+details.tool-card summary::-webkit-details-marker { display: none; }
+details.tool-card summary::before {
+  content: "▸";
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 0.15s;
+  display: inline-block;
+}
+details.tool-card[open] summary::before { transform: rotate(90deg); }
+.tool-name {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: #93c5fd;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-more { color: var(--muted); font-size: 12px; }
+.tool-status {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tool-status.running { background: var(--accent-soft); color: var(--accent); }
+.tool-status.running::before {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+  vertical-align: 1px;
+}
+.tool-status.done { background: var(--ok-soft); color: var(--ok); }
+.tool-tokens {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.tool-body {
+  border-top: 1px solid var(--border-soft);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tool-item { display: flex; flex-direction: column; gap: 6px; }
+.tool-item + .tool-item { border-top: 1px dashed var(--border-soft); padding-top: 10px; }
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tool-item pre {
+  margin: 0;
+  background: #0a0f1c;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #b8c6dd;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tool-item pre.pending { color: var(--muted); font-style: italic; }
+.tool-item pre.result-ok { color: #a7e3c4; }
+.result-truncated {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+  font-family: var(--mono);
+}
+
+.status-line {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-line::before, .status-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-soft);
+}
+
+.notice-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  border: 1px solid;
+  word-break: break-word;
+}
+.notice-card .notice-title { font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 7px; }
+.notice-card .notice-body { color: #b8c6dd; }
+.notice-card.interrupt { border-color: rgba(251, 191, 36, 0.4); background: var(--warn-soft); }
+.notice-card.interrupt .notice-title { color: var(--warn); }
+.notice-card.completed { border-color: rgba(52, 211, 153, 0.4); background: var(--ok-soft); }
+.notice-card.completed .notice-title { color: var(--ok); }
+.notice-card.error { border-color: rgba(248, 113, 113, 0.4); background: var(--err-soft); }
+.notice-card.error .notice-title { color: var(--err); }
+
+/* 中断卡片内的回复输入行（唯一的黄色提问框，位于时间线中） */
+.notice-card.interrupt .ask-row {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+.notice-card.interrupt .ask-row input { flex: 1; }
+.followup-bar {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  gap: 8px;
+}
+.followup-bar input { flex: 1; }

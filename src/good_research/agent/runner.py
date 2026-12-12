@@ -22,6 +22,8 @@ from good_research.agent.memory import (
     SkillRegistry,
     TurnContextManager,
     extract_text_from_message,
+    extract_usage_from_message,
+    split_thinking_and_text,
 )
 from good_research.agent.tools import (
     CoreToolDeps,
@@ -81,6 +83,13 @@ class ResearchSessionRunner:
             headless=config.user.browser.headless,
             executable_path=config.browser_executable_path,
             channel=config.user.browser.channel,
+            cdp_endpoint=(
+                config.user.browser.cdp_endpoint
+                if config.user.browser.mode == "cdp"
+                else None
+            ),
+            cdp_auto_launch=config.user.browser.cdp_auto_launch,
+            close_on_exit=config.user.browser.close_on_exit,
         )
         self.tavily_client = tavily_client
         self.http_client = http_client
@@ -166,6 +175,8 @@ class ResearchSessionRunner:
             if isinstance(agent_update, dict):
                 for msg in agent_update.get("messages", []):
                     if isinstance(msg, AIMessage):
+                        thinking, visible = split_thinking_and_text(msg)
+                        usage = extract_usage_from_message(msg)
                         if msg.tool_calls:
                             self._emit(
                                 on_event,
@@ -179,10 +190,22 @@ class ResearchSessionRunner:
                                         }
                                         for tc in msg.tool_calls
                                     ],
+                                    "thinking": thinking,
+                                    "usage": usage,
                                 },
                             )
                         else:
-                            last_ai_reply = extract_text_from_message(msg)
+                            last_ai_reply = visible
+                            self._emit(
+                                on_event,
+                                {
+                                    "type": "ai_message",
+                                    "task_id": task_id,
+                                    "text": visible,
+                                    "thinking": thinking,
+                                    "usage": usage,
+                                },
+                            )
 
             tools_update = chunk.get("tools")
             if isinstance(tools_update, dict):
